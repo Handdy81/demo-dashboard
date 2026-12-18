@@ -56,7 +56,7 @@ def doc_nhan_vien():
         nv[ph] = {"ten": chu(r["Họ tên"]), "cd": chu(r["Chức danh"]), "ch": chu(r["Channel"])}
         if nv[ph]["ten"]:
             theo_ten.setdefault(nv[ph]["ten"].upper(), ph)
-        if c9(r.get("NGT - Mã code")):
+        if c9(r.get("NGT - Mã code")):   # (18/12) cột này có thể không có trong raw → không tính điểm giới thiệu
             gioi_thieu[c9(r.get("NGT - Mã code"))].add(ph)
         if c9(r["QL - Mã code"]):
             cap_duoi[c9(r["QL - Mã code"])].add(ph)

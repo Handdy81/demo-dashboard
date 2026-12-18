@@ -105,7 +105,7 @@ renew_ids={x['Ma HD tai tuc'] for x in json.load(open(g('renewal*'))) if x['Ma H
 S={}
 for s in json.load(open(g('sales*'))):S.setdefault((s['Ma nhan vien'] or '').strip().upper(),s)
 # Điều chỉnh chức danh theo xác nhận của người dùng (chưa có trong Excel phân cấp): mã -> chức danh ghi đè
-TITLE_OVR={'0396527686':'VCD','0982753236':'BDD'}          # Nguyễn Trọng Hiếu: VCD mới (kênh Neo); sales_agent đang ghi 'SD'; Huỳnh Ngọc Viễn 0982753236 = BDD (xác nhận 16/12; sales_agent ghi 'SM')
+TITLE_OVR={'0396527686':'VCD','0982753236':'BDD','0394937849':'BDD'}          # Nguyễn Trọng Hiếu: VCD mới (kênh Neo); sales_agent đang ghi 'SD'; Huỳnh Ngọc Viễn 0982753236 = BDD (xác nhận 16/12; sales_agent ghi 'SM'); Phan Huỳnh Thanh Trúc 0394937849 = BDD (nhân sự mới, thư mời 17/12; sales_agent ghi 'SM', kênh Neo, QL Nguyễn Trọng Hiếu 0396527686)
 for c_,t_ in TITLE_OVR.items():
     if c_ in S:S[c_]['Chuc danh / cap bac']=t_
 nfix=C.Counter()
@@ -512,6 +512,50 @@ for i_,k_ in enumerate(KD):          # dòng còn lại có tên (đơn Offline 
         KD[i_]=[k_[0],_kh(k_[1]),'D'];_f3+=1
 print('gắn nhãn Người được BH (offline):',_f3)
 print('Danh sách HĐ: ghép thêm số HĐ',_f1,'| gán mã KH ẩn danh',_f2)
+# (18/12) TRA TÊN khách cho dòng còn mang tên ẩn danh ("Khách 000123") hoặc trống, theo SỐ HĐ (hoặc mã HĐ Affina):
+#   ưu tiên: contract (người mua) > renewal / danh sách tái tục (người mua HĐ cũ/mới) > file cấp đơn Offline PTI (người mua; nếu chỉ có người được BH thì gắn nhãn 'D').
+#   Năm 2022–2024 và đơn không có số HĐ trong các nguồn trên: giữ nguyên ẩn danh.
+def _sn(x_):return re.sub(r'\s+','',str(x_ or '')).replace('\u2010','-').replace('\u2011','-').upper()
+_anon=lambda t_:(not t_) or bool(re.match(r'^(KH|Kh[aáà]ch( hàng)?)\s*\d+',str(t_).strip(),re.I))
+_NMS,_NMI={},{}
+def _put(so_,id_,name_,lab_,src_):
+    nm_=_kh(name_)
+    if not nm_ or _anon(nm_):return
+    if str(so_ or '').strip() not in('','nan','None','null'):_NMS.setdefault(_sn(so_),(nm_,lab_,src_))
+    if str(id_ or '').strip() not in('','nan','None','null'):_NMI.setdefault(str(id_).strip(),(nm_,lab_,src_))
+for x_ in _ct:_put(x_.get('So HD nha BH'),x_.get('Ma HD Affina'),x_.get('Ten NMBH'),'M','contract')
+for pat_,tag_ in(('renewal*','renewal'),('danh_sach_*tai_tuc*','ds_tai_tuc')):
+    for f_ in glob.glob(os.path.join(DATA,pat_)):
+        for x_ in json.load(open(f_)):
+            _put(x_.get('So HD cu'),x_.get('Ma HD cu'),x_.get('Ten NMBH'),'M',tag_)
+            _put(x_.get('So HD tai tuc'),x_.get('Ma HD tai tuc'),x_.get('Ten NMBH'),'M',tag_)
+if WB and os.path.exists(WB):
+    import warnings,openpyxl;warnings.filterwarnings('ignore')
+    # sheet: (các cột số HĐ, cột người mua, cột người được BH)
+    _CFG={'Chi bù':([30,29],9,2),'Hủy':([29,30],9,2),'Du lịch':([18],14,2),'Sức khỏe':([29,30],9,2),'Bản sao của Sức khỏe':([29,30],9,2),'Bao hiem oto':([22],2,2),'BHYTBHXH':([16],9,2),'Thông tin cấp Bảo hiểm xe máy':([23],5,5),'Bảo hiểm rủi ro':([3],2,2)}
+    _wx=openpyxl.load_workbook(WB,read_only=True)
+    _pti_buy,_pti_ins={},{}
+    for sh_,(socs_,bc_,ic_) in _CFG.items():
+        if sh_ not in _wx.sheetnames:continue
+        for r_ in _wx[sh_].iter_rows(values_only=True):
+            for j_ in socs_:
+                if j_<len(r_) and isinstance(r_[j_],str) and r_[j_].strip():
+                    b_=r_[bc_] if bc_<len(r_) else None;i2_=r_[ic_] if ic_<len(r_) else None
+                    if b_ not in(None,''):_pti_buy.setdefault(_sn(r_[j_]),b_)
+                    elif i2_ not in(None,''):_pti_ins.setdefault(_sn(r_[j_]),i2_)
+    for k2_,v2_ in _pti_buy.items():
+        nm_=_kh(v2_)
+        if nm_ and not _anon(nm_):_NMS.setdefault(k2_,(nm_,'M','PTI'))
+    for k2_,v2_ in _pti_ins.items():
+        nm_=_kh(v2_)
+        if nm_ and not _anon(nm_):_NMS.setdefault(k2_,(nm_,'D','PTI'))
+_tn=C.Counter();_still=C.Counter()
+for i_,k_ in enumerate(KD):
+    if not k_ or not k_[0] or not _anon(k_[1]):continue
+    v_=_NMS.get(_sn(k_[0])) or _NMI.get(str(k_[0]).strip())
+    if v_:KD[i_]=[k_[0],v_[0],v_[1]]+list(k_[3:]);_tn[v_[2]]+=1
+    else:_still[R[i_][6]//12]+=1
+print('TRA TÊN khách:',sum(_tn.values()),dict(_tn),'| còn ẩn danh/trống theo năm:',dict(sorted(_still.items())))
 # (17/12) SME theo đợt: dòng có Tên sale là MÃ SỐ (vd. 0909420578) mà đang "(Chưa gán)" -> gán theo mã nhân sự (người bán + cây quản lý)
 try:
     _sm=pd.read_excel(os.path.join(RAW,'capdon.xlsx'),sheet_name='SME (theo đợt TT)')
