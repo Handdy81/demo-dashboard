@@ -1,0 +1,5 @@
+credentials/
+build/
+*.xlsx
+*.zip
+__pycache__/
