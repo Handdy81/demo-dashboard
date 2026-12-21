@@ -219,7 +219,7 @@ body[data-cm=mom] .ch.bm,body[data-cm=yoy] .ch.by{box-shadow:0 0 0 1.5px current
 
 <section class="tab" id="ls"><div class="c"><div class="hd"><div><h3>Danh sách hợp đồng</h3><div class="d">Theo đúng bộ lọc và kỳ báo cáo đang chọn · gồm cả đơn Online (trong App) và Offline (cấp tay), để đối chiếu với Affina Pro (chỉ có đơn online)</div></div>
 <div style="display:flex;gap:8px;flex-wrap:wrap"><div class="seg" id="lsp"><button class="on" data-p="m">Tháng báo cáo</button><button data-p="y">Lũy kế năm</button></div><div class="seg" id="lsf"><button class="on" data-f="">Tất cả</button><button data-f="1">Online</button><button data-f="0">Offline</button></div></div></div>
-<div class="lsg" id="lsg"></div><div class="lsb"><input id="lsq" type="search" placeholder="Tìm tên khách, số HĐ, người bán, VCD / BDD / BDM, sản phẩm…" autocomplete="off"><div class="seg" id="lsv"><button class="on" data-v="c">Dạng thẻ</button><button data-v="t">Dạng bảng</button></div><select id="lsso" title="Sắp xếp"><option value="d">Mới nhất trước</option><option value="phi">Phí cao nhất</option><option value="nb">Tên khách A→Z</option></select><button class="x" id="lsx" type="button">Xuất CSV</button></div>
+<div class="lsg" id="lsg"></div><div class="lsb"><input id="lsq" type="search" placeholder="Tìm tên khách, số HĐ, người bán, VCD / BDD / BDM, sản phẩm…" autocomplete="off"><div class="seg" id="lsv"><button class="on" data-v="c">Dạng thẻ</button><button data-v="t">Dạng bảng</button></div><select id="lsso" title="Sắp xếp"><option value="d">Mới nhất trước</option><option value="phi">Phí cao nhất</option><option value="nb">Tên khách A→Z</option></select><button class="x" id="lsx" type="button">Xuất CSV</button><button class="x" id="lsr" type="button">Xuất báo cáo</button></div>
 <div class="tw" id="lst"></div><div class="lsn" id="lsn"></div>
 <div class="nt">Mỗi dòng là một hợp đồng đã thanh toán trong kỳ (các lần thanh toán của cùng hợp đồng trong tháng được gộp). Số HĐ lấy từ file cấp đơn / hệ thống; Đơn Online hiển thị tên <b>người mua BH</b> (hệ thống chưa xuất tên người được BH); đơn Offline hiển thị tên <b>người được BH</b>. Tên khách thuộc dữ liệu cá nhân — không chia sẻ ảnh chụp/CSV ra ngoài. Doanh thu SME theo đợt thanh toán không có chi tiết từng hợp đồng nên hiện là dòng tổng hợp (“Không có chi tiết HĐ”). Dữ liệu chỉ hiển thị trong phạm vi bạn được phân quyền.</div></div></section>
 
@@ -369,14 +369,32 @@ function lsDraw(){filt();LSR=lsData();const n=LSR.length,pages=Math.max(1,Math.c
  $$('#lst th').forEach(h=>h.onclick=()=>{const k=h.dataset.k;if(LS.s==k)LS.dir*=-1;else{LS.s=k;LS.dir=k=='phi'||k=='d'?-1:1}LS.pg=0;lsDraw()});
  $('#lsn').innerHTML=`<span>Trang ${LS.pg+1}/${pages} · ${n?I(LS.pg*LS.PS+1)+'–'+I(Math.min(n,(LS.pg+1)*LS.PS)):'0'} / ${I(n)}</span><button id="lsa" ${LS.pg?'':'disabled'}>‹ Trước</button><button id="lsb" ${LS.pg<pages-1?'':'disabled'}>Sau ›</button>`;
  $('#lsa').onclick=()=>{LS.pg--;lsDraw()};$('#lsb').onclick=()=>{LS.pg++;lsDraw()}}
-function lsCSV(){const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"',H=['Ngày thanh toán','Số HĐ','Số HĐ gộp','Khách hàng','Vai trò khách','Sản phẩm','Nhóm SP','Kênh','Người bán','VCD','BDD/SBDD','BDM','Nhà BH','Phí (đ)','Nguồn','Trạng thái','Loại đơn'],
- L=LSR.map(r=>[r.ds,r.hd,r.n,r.nb,r.kd=='M'?'Người mua BH':r.kd=='D'?'Người được BH':'',r.sp,r.lb,r.ch,r.sale,r.q3,r.q2,r.q1,r.nbh,r.phi,r.src,r.st,r.tt].map(q).join(','));
- const b=new Blob(['\ufeff'+[H.map(q).join(',')].concat(L).join('\r\n')],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='danh_sach_hop_dong_'+(LS.p=='m'?lab(focus).replace('/','-'):'luy_ke_'+Math.floor(focus/12))+'.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+const LSH=['Ngày thanh toán','Số HĐ','Số HĐ gộp','Khách hàng','Vai trò khách','Sản phẩm','Nhóm SP','Kênh','Người bán','VCD','BDD/SBDD','BDM','Nhà BH','Phí (đ)','Nguồn','Trạng thái','Loại đơn'],
+ lsRow=r=>[r.ds,r.hd,r.n,r.nb,r.kd=='M'?'Người mua BH':r.kd=='D'?'Người được BH':'',r.sp,r.lb,r.ch,r.sale,r.q3,r.q2,r.q1,r.nbh,r.phi,r.src,r.st,r.tt],
+ lsName=x=>'danh_sach_hop_dong_'+(LS.p=='m'?lab(focus).replace('/','-'):'luy_ke_'+Math.floor(focus/12))+x,
+ lsSave=(b,f)=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=f;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)};
+function lsCSV(){const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
+ lsSave(new Blob(['\ufeff'+[LSH.map(q).join(',')].concat(LSR.map(r=>lsRow(r).map(q).join(','))).join('\r\n')],{type:'text/csv;charset=utf-8'}),lsName('.csv'))}
+// Báo cáo 3 sheet (Tổng theo VCD · Theo người bán · Chi tiết) theo đúng bộ lọc + kỳ của danh sách.
+// shortcut: định dạng Excel 2003 XML (không cần thư viện), Excel hỏi "định dạng khác đuôi file" khi mở; cần .xlsx thật thì thêm thư viện SheetJS.
+function lsXLS(){const x=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),
+ C=v=>typeof v=='number'?`<Cell ss:StyleID="n"><Data ss:Type="Number">${v}</Data></Cell>`:`<Cell><Data ss:Type="String">${x(v)}</Data></Cell>`,
+ S=(n,h,rows,pre=[])=>`<Worksheet ss:Name="${n}"><Table>${pre.map(r=>'<Row>'+r.map(C).join('')+'</Row>').join('')}<Row ss:StyleID="h">${h.map(C).join('')}</Row>${rows.map(r=>'<Row>'+r.map(C).join('')+'</Row>').join('')}</Table></Worksheet>`,
+ M=['Số HĐ','Phí (đ)','Online (đ)','Offline (đ)','HĐ mới','HĐ tái tục'],
+ G=key=>{const m=new Map,t=[...key(LSR[0]||{}).map((_,i)=>i?'':'Tổng cộng'),0,0,0,0,0,0];
+  for(const r of LSR){const k=key(r),j=k.length,id=k.join('\t'),o=m.get(id)||m.set(id,[...k,0,0,0,0,0,0]).get(id);
+   for(const a of[o,t]){a[j]+=r.n;a[j+1]+=r.phi;a[r.src=='Online'?j+2:j+3]+=r.phi;a[r.tt=='Tái tục'?j+5:j+4]+=r.n}}
+  return[...[...m.values()].sort((a,b)=>b[b.length-5]-a[a.length-5]),t]},
+ info=[['Kỳ',LS.p=='m'?'Tháng '+lab(focus):'Lũy kế năm đến '+lab(focus)],['Dữ liệu đến',D.asof.split('-').reverse().join('/')],['Bộ lọc',(K.filter(k=>F[k].size).map(k=>({st:'Trạng thái',ch:'Kênh',q3:'VCD',q2:'BDD',q1:'BDM',ag:'Người bán',lb:'Nhóm SP',sp:'Sản phẩm'}[k]||k)+': '+[...F[k]].map(i=>dic[k]?.[i]??i).join(', ')).join(' · ')||'Không')+(LS.f===''?'':LS.f=='1'?' · chỉ Online':' · chỉ Offline')+(LS.q?' · tìm "'+LS.q+'"':'')],[]];
+ lsSave(new Blob(['<?xml version="1.0" encoding="UTF-8"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Styles><Style ss:ID="h"><Font ss:Bold="1"/></Style><Style ss:ID="n"><NumberFormat ss:Format="#,##0"/></Style></Styles>'
+  +S('Tổng',['VCD',...M],G(r=>[r.q3]),info)
+  +S('Theo người bán',['VCD','BDD / SBDD','BDM','Người bán',...M],G(r=>[r.q3,r.q2,r.q1,r.sale||'(Chưa có người bán)']))
+  +S('Chi tiết HĐ',LSH,LSR.map(lsRow))+'</Workbook>'],{type:'application/vnd.ms-excel'}),lsName('.xls'))}
 $$('#lsv button').forEach(b=>b.onclick=()=>{LS.v=b.dataset.v;LS.pg=0;lsDraw()});
 $('#lsso').onchange=e=>{LS.s=e.target.value;LS.dir=LS.s=='nb'?1:-1;LS.pg=0;lsDraw()};
 $$('#lsp button').forEach(b=>b.onclick=()=>{$$('#lsp button').forEach(x=>x.classList.remove('on'));b.classList.add('on');LS.p=b.dataset.p;LS.pg=0;lsDraw()});
 $$('#lsf button').forEach(b=>b.onclick=()=>{$$('#lsf button').forEach(x=>x.classList.remove('on'));b.classList.add('on');LS.f=b.dataset.f;LS.pg=0;lsDraw()});
-let lsT=0;$('#lsq').oninput=e=>{clearTimeout(lsT);lsT=setTimeout(()=>{LS.q=e.target.value;LS.pg=0;lsDraw()},250)};$('#lsx').onclick=()=>{filt();LSR=lsData();lsCSV()};
+let lsT=0;$('#lsq').oninput=e=>{clearTimeout(lsT);lsT=setTimeout(()=>{LS.q=e.target.value;LS.pg=0;lsDraw()},250)};$('#lsx').onclick=()=>{filt();LSR=lsData();lsCSV()};$('#lsr').onclick=()=>{filt();LSR=lsData();lsXLS()};
 // ===== Loss report: đơn chưa có đích đến =====
 // Nhóm trong doanh thu tự tính từ dữ liệu (theo bộ lọc + kỳ); nhóm ngoài doanh thu lấy từ D.loss (src/doi_soat.py ghi vào, chỉ tài khoản admin có).
 const LOG={tien:['Đã thu tiền, chưa thành hợp đồng',0,'Kiểm tra vì sao chưa cấp đơn, rồi cấp hoặc hoàn tiền'],huy:['Đã thu tiền, hợp đồng đã hủy',0,'Xác nhận đã hoàn tiền cho khách chưa'],sme0:['SME chưa có ngày thanh toán',0,'Kế toán xác nhận đã thu chưa, ngày nào'],cho:['SME / Check Up chờ xác nhận',0,'Kế toán xác nhận có tính doanh thu không'],huydt:['Đã hủy nhưng còn trong doanh thu',1,'Quyết định có trừ khỏi doanh thu không'],kenh:['Chưa rõ kênh bán',1,'Bổ sung mã sale hoặc kênh trong file cấp đơn'],ban:['Chưa rõ người bán',1,'Bổ sung mã sale trong file cấp đơn'],sme:['SME theo đợt, chưa gắn người bán',1,'Gắn mã nhân sự cho từng đợt thanh toán'],sp:['Chưa rõ sản phẩm',1,'Bổ sung tên sản phẩm'],nbh:['Chưa rõ nhà bảo hiểm',1,'Bổ sung nhà bảo hiểm'],hd:['Chưa có số hợp đồng',1,'Bổ sung số hợp đồng']},
