@@ -169,3 +169,11 @@ Tab Thi đua đứng trước Nhịp theo ngày; 3 ô chế độ (CLB Tinh Hoa 
 ## 17/12 — Thi đua gộp: 2 chế độ (CLB Tinh Hoa | Vinh danh & Xếp hạng); bỏ icon/emoji; bỏ nhãn Giám đốc/Trưởng phòng (dùng BDD/BDM/DSA-CTV); xếp hạng chỉ tính nhân sự bán (loại ABBank, nhãn tổng hợp, CEO).
 
 ## 17/12 — Suy luận sản phẩm theo mức phí: 28 dòng gắn cờ KD[i][3]=1, hiển thị nhãn 'suy luận' trong Danh sách HĐ (thẻ/bảng/CSV). Còn 8 dòng chưa xác định.
+
+## Đối soát và Loss report (nhánh lucas/doi-soat-loss-report)
+Chạy thêm 1 bước giữa cập nhật và build:
+1. `python src/update_delta.py ...` (như mọi khi)
+2. `python src/doi_soat.py`  ← áp danh sách sửa trong `build/doi_soat.json`: bỏ dòng tính trùng, thêm đơn thiếu, sửa ngày/tháng; chạy lại nhiều lần không cộng trùng; đơn đã có trong dữ liệu (kể cả ở ngày khác) thì bỏ qua
+3. `python src/build_perm.py nhanvien_phancap.xlsx`
+
+Trang **Loss report** chỉ hiện với tài khoản admin. `build/doi_soat.json` không chứa tên khách.
