@@ -73,7 +73,7 @@ body[data-cm=mom] .ch.bm,body[data-cm=yoy] .ch.by{box-shadow:0 0 0 1.5px current
 #top.open .fb{display:flex}
 .f.row{flex:1 0 100%;display:flex;gap:10px;align-items:center;min-width:0}
 .lsb{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0}.lsb input{flex:1 1 300px;min-width:200px;border:1px solid var(--ln);border-radius:9px;background:var(--sf);color:var(--ink);font:inherit;padding:7px 12px}
-.lsb button.x,.lsn button{border:1px solid var(--ln);background:var(--sf);color:var(--ink);font:inherit;font-weight:600;border-radius:9px;padding:6px 12px;cursor:pointer}.lsn button:disabled{opacity:.4;cursor:default}
+#ovx{text-transform:none;letter-spacing:0;font-size:13px}.lsb button.x,.lsn button,#ovx{border:1px solid var(--ln);background:var(--sf);color:var(--ink);font:inherit;font-weight:600;border-radius:9px;padding:6px 12px;cursor:pointer}.lsn button:disabled{opacity:.4;cursor:default}
 .lsn{display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:10px;font-size:12px;color:var(--mu)}#lst td,#lst th{text-align:left}#lst td{max-width:230px;overflow:hidden;text-overflow:ellipsis}#lst td.r,#lst th.r{text-align:right}#lst th{cursor:pointer;user-select:none}#lst td.nd{color:var(--mu);font-style:italic}
 #lst.cards{overflow:visible}.hdks{text-align:left;align-items:start;display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:14px}
 .hdk{text-align:left;background:var(--sf);border:1px solid var(--ln);border-radius:16px;padding:16px 18px;display:flex;flex-direction:column;gap:10px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
@@ -188,7 +188,7 @@ body[data-cm=mom] .ch.bm,body[data-cm=yoy] .ch.by{box-shadow:0 0 0 1.5px current
 <div class="f ms" id="m-lb"><label>Nhóm sản phẩm</label></div><div class="f ms" id="m-sp"><label>Tên sản phẩm</label></div>
 </div></div>
 
-<section class="tab on" id="ov"><div class="kh">Doanh thu &amp; hợp đồng</div><div class="kpis" id="kp"></div><div class="kh">Đội ngũ (MAPA)</div><div class="kpis" id="kp2"></div>
+<section class="tab on" id="ov"><div class="kh" style="display:flex;justify-content:space-between;align-items:center;gap:8px">Doanh thu &amp; hợp đồng<button class="x" id="ovx" type="button">Xuất báo cáo tổng quan</button></div><div class="kpis" id="kp"></div><div class="kh">Đội ngũ (MAPA)</div><div class="kpis" id="kp2"></div>
 <div class="g2"><div class="c"><h3>Nhận định nhanh</h3><div class="d">Tự động tổng hợp theo đúng bộ lọc đang chọn</div><ul class="ins" id="in"></ul></div>
 <div class="c"><h3 id="trh">Phí bảo hiểm theo tháng: năm nay so với năm trước</h3><div class="d" id="trd"></div><div class="cv"><canvas id="c1"></canvas></div></div></div>
 <div class="g3"><div class="c"><h3>Phí theo nhóm kênh · 12 tháng</h3><div class="d">Xu hướng và dịch chuyển cơ cấu kênh</div><div class="cv"><canvas id="c5"></canvas></div></div><div class="c"><h3>Đơn mới và đơn tái tục · 12 tháng</h3><div class="d">Cột: phí · Đường: % phí từ đơn tái tục</div><div class="cv"><canvas id="c6"></canvas></div></div></div>
@@ -392,24 +392,39 @@ function lsCSV(){const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
  lsSave(new Blob(['\ufeff'+[LSH.map(q).join(',')].concat(LSR.map(r=>lsRow(r).map(q).join(','))).join('\r\n')],{type:'text/csv;charset=utf-8'}),lsName('.csv'))}
 // Báo cáo 3 sheet (Tổng theo VCD · Theo người bán · Chi tiết) theo đúng bộ lọc + kỳ của danh sách.
 // shortcut: định dạng Excel 2003 XML (không cần thư viện), Excel hỏi "định dạng khác đuôi file" khi mở; cần .xlsx thật thì thêm thư viện SheetJS.
-function lsXLS(){const x=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),
- C=v=>typeof v=='number'?`<Cell ss:StyleID="n"><Data ss:Type="Number">${v}</Data></Cell>`:`<Cell><Data ss:Type="String">${x(v)}</Data></Cell>`,
- S=(n,h,rows,pre=[])=>`<Worksheet ss:Name="${n}"><Table>${pre.map(r=>'<Row>'+r.map(C).join('')+'</Row>').join('')}<Row ss:StyleID="h">${h.map(C).join('')}</Row>${rows.map(r=>'<Row>'+r.map(C).join('')+'</Row>').join('')}</Table></Worksheet>`,
+function lsXLS(){const C=xlC,S=xlS,
  M=['Số HĐ','Phí (đ)','Online (đ)','Offline (đ)','HĐ mới','HĐ tái tục'],
  G=key=>{const m=new Map,t=[...key(LSR[0]||{}).map((_,i)=>i?'':'Tổng cộng'),0,0,0,0,0,0];
   for(const r of LSR){const k=key(r),j=k.length,id=k.join('\t'),o=m.get(id)||m.set(id,[...k,0,0,0,0,0,0]).get(id);
    for(const a of[o,t]){a[j]+=r.n;a[j+1]+=r.phi;a[r.src=='Online'?j+2:j+3]+=r.phi;a[r.tt=='Tái tục'?j+5:j+4]+=r.n}}
   return[...[...m.values()].sort((a,b)=>b[b.length-5]-a[a.length-5]),t]},
- info=[['Kỳ',LS.p=='m'?'Tháng '+lab(focus):'Lũy kế năm đến '+lab(focus)],['Dữ liệu đến',D.asof.split('-').reverse().join('/')],['Bộ lọc',(K.filter(k=>F[k].size).map(k=>({st:'Trạng thái',ch:'Kênh',q3:'VCD',q2:'BDD',q1:'BDM',ag:'Người bán',lb:'Nhóm SP',sp:'Sản phẩm'}[k]||k)+': '+[...F[k]].map(i=>dic[k]?.[i]??i).join(', ')).join(' · ')||'Không')+(LS.f===''?'':LS.f=='1'?' · chỉ Online':' · chỉ Offline')+(LS.q?' · tìm "'+LS.q+'"':'')],[]];
- lsSave(new Blob(['<?xml version="1.0" encoding="UTF-8"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Styles><Style ss:ID="h"><Font ss:Bold="1"/></Style><Style ss:ID="n"><NumberFormat ss:Format="#,##0"/></Style></Styles>'
-  +S('Tổng',['VCD',...M],G(r=>[r.q3]),info)
+ info=xlInfo(LS.p=='m'?'Tháng '+lab(focus):'Lũy kế năm đến '+lab(focus),(LS.f===''?'':LS.f=='1'?' · chỉ Online':' · chỉ Offline')+(LS.q?' · tìm "'+LS.q+'"':''));
+ xlBook(S('Tổng',['VCD',...M],G(r=>[r.q3]),info)
   +S('Theo người bán',['VCD','BDD / SBDD','BDM','Người bán',...M],G(r=>[r.q3,r.q2,r.q1,r.sale||'(Chưa có người bán)']))
-  +S('Chi tiết HĐ',LSH,LSR.map(lsRow))+'</Workbook>'],{type:'application/vnd.ms-excel'}),lsName('.xls'))}
+  +S('Chi tiết HĐ',LSH,LSR.map(lsRow)),lsName('.xls'))}
+// Dựng file Excel 2003 XML (dùng chung cho báo cáo danh sách HĐ và tổng quan).
+// shortcut: Excel hỏi "định dạng khác đuôi file" khi mở; cần .xlsx thật thì thêm thư viện SheetJS.
+const xlX=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),
+ xlC=v=>typeof v=='number'?`<Cell ss:StyleID="n"><Data ss:Type="Number">${v}</Data></Cell>`:`<Cell><Data ss:Type="String">${xlX(v)}</Data></Cell>`,
+ xlR=r=>'<Row>'+r.map(xlC).join('')+'</Row>',
+ xlS=(n,h,rows,pre=[])=>`<Worksheet ss:Name="${xlX((m=>m.length>31?m.slice(0,31).replace(/\s+\S*$/,''):m)(String(n).replace(/[\[\]:*?\/\\]/g,'')))}"><Table>${pre.map(xlR).join('')}<Row ss:StyleID="h">${h.map(xlC).join('')}</Row>${rows.map(xlR).join('')}</Table></Worksheet>`,
+ xlBook=(sheets,f)=>lsSave(new Blob(['<?xml version="1.0" encoding="UTF-8"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Styles><Style ss:ID="h"><Font ss:Bold="1"/></Style><Style ss:ID="n"><NumberFormat ss:Format="#,##0.##"/></Style></Styles>'+sheets+'</Workbook>'],{type:'application/vnd.ms-excel'}),f),
+ xlInfo=(ky,them='')=>[['Kỳ',ky],['Dữ liệu đến',D.asof.split('-').reverse().join('/')],['Bộ lọc',(K.filter(k=>F[k].size).map(k=>({st:'Trạng thái',ch:'Kênh',q3:'VCD',q2:'BDD',q1:'BDM',ag:'Người bán',lb:'Nhóm SP',sp:'Sản phẩm'}[k]||k)+': '+[...F[k]].map(i=>dic[k]?.[i]??i).join(', ')).join(' · ')||'Không')+them],[]];
+// Báo cáo tab Tổng quan theo bộ lọc + tháng đang chọn: thẻ chỉ số, nhận định, bảng cơ cấu (5 cách chia), bảng theo năm và số liệu các biểu đồ.
+function ovXLS(){const T=e=>e?e.innerText.trim():'',tb=e=>{const t=e&&e.querySelector('table');return t?[...t.rows].map(r=>[...r.cells].map(T)):[[]]},
+ sh=(n,r,pre)=>xlS(n,r[0],r.slice(1),pre),
+ kp=$$('#kp .k,#kp2 .k').map(e=>{const l=T(e.querySelector('.l')),v=T(e.querySelector('.v'));return[l,v,T(e).split('\n').map(x=>x.trim()).filter(x=>x&&x!=l&&x!=v).join(' · ')]}),
+ cur=$('#sg button.on'),mx=$$('#sg button').map(b=>{b.click();return sh('Cơ cấu - '+b.textContent,tb($('#mx')))});cur&&cur.click();
+ const ch=['c1','c5','c6','c9','c10','c11'].map(id=>{const c=window.Chart&&Chart.getChart(id);if(!c)return'';const d=c.data,y=v=>typeof v=='number'?v:v&&typeof v.y=='number'?v.y:'';
+  return xlS('BĐ - '+T($('#'+id).closest('.c').querySelector('h3')),['',...d.datasets.map(s=>s.label||'')],(d.labels||[]).map((l,i)=>[String(l),...d.datasets.map(s=>y(s.data[i]))]))}).join('');
+ xlBook(xlS('Tổng quan',['Chỉ số','Giá trị','Ghi chú'],kp.concat([[],['Nhận định nhanh']],$$('#in li').map(e=>['',T(e)])),xlInfo('Tháng '+lab(focus)))
+  +mx.join('')+sh('Theo năm',tb($('#ya')))+ch,'bao_cao_tong_quan_'+lab(focus).replace('/','-')+'.xls')}
+
 $$('#lsv button').forEach(b=>b.onclick=()=>{LS.v=b.dataset.v;LS.pg=0;lsDraw()});
 $('#lsso').onchange=e=>{LS.s=e.target.value;LS.dir=LS.s=='nb'?1:-1;LS.pg=0;lsDraw()};
 $$('#lsp button').forEach(b=>b.onclick=()=>{$$('#lsp button').forEach(x=>x.classList.remove('on'));b.classList.add('on');LS.p=b.dataset.p;LS.pg=0;lsDraw()});
 $$('#lsf button').forEach(b=>b.onclick=()=>{$$('#lsf button').forEach(x=>x.classList.remove('on'));b.classList.add('on');LS.f=b.dataset.f;LS.pg=0;lsDraw()});
-let lsT=0;$('#lsq').oninput=e=>{clearTimeout(lsT);lsT=setTimeout(()=>{LS.q=e.target.value;LS.pg=0;lsDraw()},250)};$('#lsx').onclick=()=>{filt();LSR=lsData();lsCSV()};$('#lsr').onclick=()=>{filt();LSR=lsData();lsXLS()};
+let lsT=0;$('#lsq').oninput=e=>{clearTimeout(lsT);lsT=setTimeout(()=>{LS.q=e.target.value;LS.pg=0;lsDraw()},250)};$('#lsx').onclick=()=>{filt();LSR=lsData();lsCSV()};$('#lsr').onclick=()=>{filt();LSR=lsData();lsXLS()};$('#ovx').onclick=ovXLS;
 // ===== Loss report: đơn chưa có đích đến =====
 // Nhóm trong doanh thu tự tính từ dữ liệu (theo bộ lọc + kỳ); nhóm ngoài doanh thu lấy từ D.loss (src/doi_soat.py ghi vào, chỉ tài khoản admin có).
 const LOG={tien:['Đã thu tiền, chưa thành hợp đồng',0,'Kiểm tra vì sao chưa cấp đơn, rồi cấp hoặc hoàn tiền'],huy:['Đã thu tiền, hợp đồng đã hủy',0,'Xác nhận đã hoàn tiền cho khách chưa'],sme0:['SME chưa có ngày thanh toán',0,'Kế toán xác nhận đã thu chưa, ngày nào'],cho:['SME / Check Up chờ xác nhận',0,'Kế toán xác nhận có tính doanh thu không'],huydt:['Đã hủy nhưng còn trong doanh thu',1,'Quyết định có trừ khỏi doanh thu không'],kenh:['Chưa rõ kênh bán',1,'Bổ sung mã sale hoặc kênh trong file cấp đơn'],ban:['Chưa rõ người bán',1,'Bổ sung mã sale trong file cấp đơn'],sme:['SME theo đợt, chưa gắn người bán',1,'Gắn mã nhân sự cho từng đợt thanh toán'],sp:['Chưa rõ sản phẩm',1,'Bổ sung tên sản phẩm'],nbh:['Chưa rõ nhà bảo hiểm',1,'Bổ sung nhà bảo hiểm'],hd:['Chưa có số hợp đồng',1,'Bổ sung số hợp đồng']},
