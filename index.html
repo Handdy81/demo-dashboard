@@ -294,7 +294,22 @@ body[data-cm=mom] .ch.bm,body[data-cm=yoy] .ch.by{box-shadow:0 0 0 1.5px current
 <li>Manpower: inforce đầu kỳ = inforce cuối tháng trước; chấm dứt = đầu kỳ + tuyển mới − inforce cuối kỳ. Active Team: team = quản lý + toàn bộ nhánh bên dưới, active = nhánh có ≥1 nhân sự bán được ≥1 HĐ trong tháng (CM/LM/SMLY như Active Manpower). Active Manpower: CM = tháng báo cáo, LM = tháng trước, SMLY = cùng tháng năm trước (MTD cùng số ngày); tỷ lệ = active ÷ inforce cùng kỳ.</li>
 <li>Tên sản phẩm: các mục chưa gán tên và các mã gói (B1, B4, B5, B7…) không phải sản phẩm nên bị ẩn khỏi bộ lọc và các bảng theo tên sản phẩm; phí của chúng không được cộng vào sản phẩm nào khác (vẫn nằm trong tổng toàn công ty).</li><li id="hhdef" style="display:none"></li></ul></details></div>
 <script>
-function boot(D){const dic=D.dic,R=D.R,N=D.N,A=D.A,$=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+// Gộp đơn online chưa có số HĐ nhà BH (mã AFF…) với dòng offline của cùng hợp đồng: cùng người bán, cùng phí, cùng tháng, ngày lệch tối đa 1.
+// shortcut: không có mã chung nên khớp theo người bán + phí + ngày; 2 đơn khác nhau cùng giá, cùng ngày, cùng người bán (1 online chưa có số HĐ, 1 offline) sẽ bị gộp nhầm. Bỏ hàm này khi bản build tự gộp được.
+function gop(D){const R=D.R,K=D.K||[],hd=i=>(K[i]&&K[i][0])||'',on=new Map,bo=new Set,L=[];
+ R.forEach((x,i)=>{if(x[9]==1&&x[12]>=0&&/^AFF/.test(hd(i))){const k=x[12]+'|'+x[8]+'|'+x[6];(on.get(k)||on.set(k,[]).get(k)).push(i)}});
+ const off=new Map;R.forEach(x=>{if(x[9]==0&&x[12]>=0){const k=x[12]+'|'+x[8]+'|'+x[6]+'|'+x[7];off.set(k,(off.get(k)||0)+1)}});
+ R.forEach((x,i)=>{if(x[9]!=0||x[12]<0||!hd(i)||/^AFF/.test(hd(i)))return;
+  const c=on.get(x[12]+'|'+x[8]+'|'+x[6])||[],ok=n=>Math.abs(R[n][7]-x[7])<=1,nm=n=>String(K[n][1]||'').normalize('NFC').toUpperCase().trim(),me=nm(i);
+  let j=c.findIndex(n=>ok(n)&&me&&nm(n)==me);   // ưu tiên dòng online trùng tên khách
+  if(j<0&&c.filter(ok).length==1&&(off.get(x[12]+'|'+x[8]+'|'+x[6]+'|'+x[7])||0)==1)j=c.findIndex(ok);   // khác tên: chỉ gộp khi không có lựa chọn nào khác
+  if(j<0)return;
+  const n=c.splice(j,1)[0],o=K[n]||[];bo.add(i);L.push([hd(n),hd(i),x[8]]);
+  K[n]=[hd(i),K[i][1]||o[1]||'',K[i][2]||o[2]||'',...o.slice(3)];   // giữ số HĐ nhà BH + tên khách của dòng offline
+  if(/^\(Chưa/.test(D.dic.sp[R[n][2]]||''))R[n][2]=x[2];if(/^\(Chưa/.test(D.dic.nbh[R[n][13]]||''))R[n][13]=x[13];R[n][10]=Math.min(R[n][10],x[10])});
+ if(bo.size){D.R=R.filter((_,i)=>!bo.has(i));if(D.K)D.K=K.filter((_,i)=>!bo.has(i));D.note=(D.note?D.note+' · ':'')+'đã gộp '+bo.size+' đơn online trùng số HĐ offline';D.gop=L}
+ return D}
+function boot(D){D=gop(D);const dic=D.dic,R=D.R,N=D.N,A=D.A,$=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const fm=n=>{const a=Math.abs(n);return a>=1e9?(n/1e9).toLocaleString('vi-VN',{maximumFractionDigits:2})+' tỷ':a>=1e6?(n/1e6).toLocaleString('vi-VN',{maximumFractionDigits:1})+' tr':a>=1e3?Math.round(n/1e3).toLocaleString('vi-VN')+' k':Math.round(n).toLocaleString('vi-VN')},I=n=>Math.round(n).toLocaleString('vi-VN'),P=n=>n.toLocaleString('vi-VN',{minimumFractionDigits:1,maximumFractionDigits:1})+'%',lab=y=>'T'+(y%12+1)+'/'+Math.floor(y/12);
 const AY=+D.asof.slice(0,4)*12+ +D.asof.slice(5,7)-1,AD=+D.asof.slice(8);let focus=AY,cut=AD,FR,FN,FA,LM,LY,J;
 let CNT=0,FV=0,FVC=-1;const cw=r=>CNT?r[14]:1;
